@@ -91,20 +91,54 @@ local function doorHashFor(id, suffix)
     return joaat('gem_ac_' .. id .. (suffix or ''))
 end
 
+local closingWatchers = {} -- [hash] = token
+
 local function applySingleDoorNative(hash, modelHash, x, y, z, locked, dType, obj, forcedOpen, openDir)
     if not IsDoorRegisteredWithSystem(hash) then
         AddDoorToSystem(hash, modelHash, x, y, z, false, false, false)
     end
 
+    -- Cancel any prior close-watcher for this door hash
+    closingWatchers[hash] = (closingWatchers[hash] or 0) + 1
+    local myToken = closingWatchers[hash]
+
+    -- ALWAYS unfreeze first so DoorSystem can physically pull an open door shut before locking!
+    if obj and obj ~= 0 and DoesEntityExist(obj) then
+        FreezeEntityPosition(obj, false)
+    end
+
     if dType == 'roller' or dType == 'sliding' then
         DoorSystemSetAutomaticRate(hash, 1.0, false, false)
         DoorSystemSetOpenRatio(hash, locked and 0.0 or 1.0, false, true)
-        DoorSystemSetDoorState(hash, locked and 1 or 0, false, true)
+        DoorSystemSetDoorState(hash, locked and 4 or 0, false, true)
     else
         if locked then
             DoorSystemSetHoldOpen(hash, false)
+            DoorSystemSetAutomaticRate(hash, 2.0, false, false)
+            -- State 4 (DOORSTATE_FORCE_CLOSED) forces an open swing door shut AND keeps it locked
+            -- (unlike state 1 which freezes the door open at its current swing angle!).
+            DoorSystemSetDoorState(hash, 4, false, true)
             DoorSystemSetOpenRatio(hash, 0.0, false, true)
-            DoorSystemSetDoorState(hash, 1, false, true) -- Force shut & locked!
+
+            -- If the door is currently open, let physics pull it shut before settling to ratio 0.0
+            local curRatio = math.abs(DoorSystemGetOpenRatio(hash) or 0.0)
+            if curRatio > 0.03 then
+                CreateThread(function()
+                    local deadline = GetGameTimer() + 3000
+                    while closingWatchers[hash] == myToken and GetGameTimer() < deadline do
+                        Wait(60)
+                        DoorSystemSetOpenRatio(hash, 0.0, false, true)
+                        DoorSystemSetDoorState(hash, 4, false, true)
+                        if math.abs(DoorSystemGetOpenRatio(hash) or 0.0) <= 0.02 then
+                            break
+                        end
+                    end
+                    if closingWatchers[hash] == myToken then
+                        DoorSystemSetOpenRatio(hash, 0.0, false, true)
+                        DoorSystemSetDoorState(hash, 4, false, true)
+                    end
+                end)
+            end
         elseif forcedOpen then
             -- Kicked open: flies wide open and stays propped open until store resets!
             local ratio = (tonumber(openDir) == -1.0) and -0.95 or 0.95
@@ -114,15 +148,6 @@ local function applySingleDoorNative(hash, modelHash, x, y, z, locked, dType, ob
         else
             DoorSystemSetHoldOpen(hash, false)
             DoorSystemSetDoorState(hash, 0, false, true) -- Unlocked & free-swinging
-        end
-    end
-
-    -- Extra safety for already-opened MLO doors on first stream
-    if obj and obj ~= 0 and DoesEntityExist(obj) then
-        if locked and dType ~= 'roller' and dType ~= 'sliding' then
-            FreezeEntityPosition(obj, true)
-        else
-            FreezeEntityPosition(obj, false)
         end
     end
 end
