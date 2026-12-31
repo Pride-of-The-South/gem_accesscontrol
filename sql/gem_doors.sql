@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS `gem_doors` (
     `handle_z` DOUBLE NULL,
     `locked` TINYINT(1) NOT NULL DEFAULT 1,
     `default_locked` TINYINT(1) NOT NULL DEFAULT 1,
+    `mode` VARCHAR(16) NOT NULL DEFAULT 'manual',
     `allow_break_in` TINYINT(1) NOT NULL DEFAULT 0,
     `allowed_jobs` LONGTEXT NOT NULL,
     `allowed_chars` LONGTEXT NOT NULL,

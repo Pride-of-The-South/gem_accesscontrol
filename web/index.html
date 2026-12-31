@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Building Security &amp; Access Control</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+    <div id="app" hidden>
+        <main class="shell">
+            <!-- Header (ewe-inventory aesthetic) -->
+            <header class="topbar">
+                <div class="mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        <path d="M9 12l2 2 4-4"/>
+                    </svg>
+                </div>
+                <div class="head-meta">
+                    <h1 id="bld-name">Mission Row PD</h1>
+                    <small id="bld-subtitle">Station &amp; Secure Car Park Security System</small>
+                </div>
+
+                <div class="stat-strip" id="stat-strip">
+                    <div class="stat-pill stat-locked"><span class="dot"></span><b id="cnt-locked">0</b> Locked</div>
+                    <div class="stat-pill stat-unlocked"><span class="dot"></span><b id="cnt-unlocked">0</b> Open</div>
+                    <div class="stat-pill stat-card"><span class="dot"></span><b id="cnt-card">0</b> Card</div>
+                </div>
+
+                <button class="icon-btn close-btn" id="btn-close" title="Close (ESC)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                        <path d="M18 6L6 18M6 6l12 12"/>
+                    </svg>
+                </button>
+            </header>
+
+            <!-- Zone Filter Bar -->
+            <nav class="zone-bar" id="zone-bar"></nav>
+
+            <!-- Main Workspace: Interactive Blueprint + Right Inspector -->
+            <div class="workspace">
+                <!-- Left: CAD Floorplan Canvas -->
+                <section class="map-stage">
+                    <div class="map-toolbar">
+                        <div class="legend">
+                            <span class="leg-item"><i class="sw sw-locked"></i>Locked</span>
+                            <span class="leg-item"><i class="sw sw-open"></i>Unlocked / Open</span>
+                            <span class="leg-item"><i class="sw sw-card"></i>Card Auto-Lock</span>
+                            <span class="leg-item"><i class="sw sw-free"></i>Free (No GI)</span>
+                        </div>
+                        <div class="zoom-controls">
+                            <button class="mini-btn" id="btn-zoom-out" title="Zoom Out">&minus;</button>
+                            <span class="zoom-val" id="zoom-label">100%</span>
+                            <button class="mini-btn" id="btn-zoom-in" title="Zoom In">+</button>
+                            <button class="mini-btn" id="btn-zoom-reset" title="Reset View">Reset</button>
+                        </div>
+                    </div>
+
+                    <div class="svg-viewport" id="svg-viewport">
+                        <svg id="floorplan-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+                        <div id="map-tooltip" class="map-tooltip" hidden></div>
+                    </div>
+                </section>
+
+                <!-- Right: Door Inspector & Access Point Directory -->
+                <aside class="sidebar">
+                    <div class="inspector" id="inspector">
+                        <div class="inspector-empty" id="inspector-empty">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                                <rect x="5" y="11" width="14" height="10" rx="2"/>
+                                <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                            </svg>
+                            <p>Select any door or vehicle gate on the floor plan to control its lock and security mode.</p>
+                        </div>
+
+                        <div class="inspector-card" id="inspector-card" hidden>
+                            <div class="insp-head">
+                                <div>
+                                    <span class="insp-zone" id="insp-zone">STATION</span>
+                                    <h2 id="insp-title">Lobby Security Door</h2>
+                                </div>
+                                <span class="state-badge" id="insp-status">LOCKED</span>
+                            </div>
+
+                            <div class="insp-tags" id="insp-tags"></div>
+
+                            <!-- Immediate Lock / Unlock Toggle -->
+                            <button class="primary-toggle" id="btn-toggle-lock">
+                                <span id="btn-toggle-icon"></span>
+                                <span id="btn-toggle-label">Unlock Door</span>
+                            </button>
+
+                            <!-- 3-Way Security Mode Selector -->
+                            <div class="mode-section">
+                                <div class="section-label">SECURITY MODE</div>
+                                <div class="mode-grid" id="mode-grid">
+                                    <button class="mode-btn" data-mode="locked">
+                                        <span class="mode-title"><i class="dot-sm dot-amber"></i>Locked</span>
+                                        <span class="mode-desc">Always locked. Card swipe opens &amp; auto-locks behind user.</span>
+                                    </button>
+                                    <button class="mode-btn" data-mode="manual">
+                                        <span class="mode-title"><i class="dot-sm dot-violet"></i>Manual</span>
+                                        <span class="mode-desc">Remembers last locked or unlocked state set by players.</span>
+                                    </button>
+                                    <button class="mode-btn" data-mode="unlocked">
+                                        <span class="mode-title"><i class="dot-sm dot-green"></i>Unlocked</span>
+                                        <span class="mode-desc">Free-swinging regular door with no GI prompt.</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Scrollable Access Point List -->
+                    <div class="directory">
+                        <div class="dir-head">
+                            <span class="section-label">ACCESS POINTS</span>
+                            <input type="text" id="door-search" class="dir-search" placeholder="Filter doors..." autocomplete="off" />
+                        </div>
+                        <div class="dir-list" id="dir-list"></div>
+                    </div>
+                </aside>
+            </div>
+
+            <!-- Footer Bulk Controls -->
+            <footer class="bottombar">
+                <div class="bulk-info">
+                    <span class="bulk-scope" id="bulk-scope">Scope: All Access</span>
+                    <small class="hint-text">Click a door on the blueprint or list &middot; Scroll to zoom &middot; Drag to pan &middot; ESC to close</small>
+                </div>
+                <div class="bulk-actions">
+                    <button class="bulk-btn bulk-danger" data-bulk="lockdown">Lockdown All</button>
+                    <button class="bulk-btn" data-bulk="manual_lock">Manual Lock</button>
+                    <button class="bulk-btn bulk-safe" data-bulk="unlock_all">Unlock All (Free)</button>
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

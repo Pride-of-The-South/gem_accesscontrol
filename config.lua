@@ -10,6 +10,16 @@ Config.ForceDoorHoldMs               = 1500
 Config.LockpickHoldMs                = 3000
 
 -- =============================================================================
+-- DOOR SECURITY MODES & AUTO-RELOCK TIMING
+-- =============================================================================
+-- Modes supported per door / gate:
+--   • 'locked'   : Locked at all times; authorized keycard opens & auto-locks behind user
+--   • 'manual'   : Remembers its last locked/unlocked state as changed by players
+--   • 'unlocked' : Always unlocked with NO GI prompt (functions like a regular door)
+Config.DefaultDoorMode = 'manual'
+Config.AutoRelockMs    = 4500 -- ms before a 'locked' (card access) door swings shut & re-locks
+
+-- =============================================================================
 -- INTERACTION & LOW-RESMON STREAMING DISTANCES
 -- =============================================================================
 Config.ViewDist       = 4.5  -- Distance at which white 'O' appears on door handle

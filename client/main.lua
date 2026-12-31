@@ -251,6 +251,8 @@ local function registerDoorInteraction(doorId, rt)
         canInteract  = function()
             local d = doorsById[doorId]
             if not d then return false end
+            -- 'unlocked' mode: NO GI prompt — acts like a regular free-swinging GTA door!
+            if d.mode == 'unlocked' then return false end
             if isAuthorized(d) then return true end
             if d.locked and d.allowBreakIn then return true end
             return d.locked
@@ -259,6 +261,9 @@ local function registerDoorInteraction(doorId, rt)
             local d = doorsById[doorId]
             if not d then return 'Door' end
             if isAuthorized(d) then
+                if d.mode == 'locked' then
+                    return d.tempUnlock and 'Unlocked (Auto-Lock)' or 'Swipe Access Card'
+                end
                 if d.doorType == 'roller' or d.doorType == 'sliding' then
                     return d.locked and ('Open ' .. d.label) or ('Close ' .. d.label)
                 end
@@ -395,7 +400,8 @@ CreateThread(function()
                     applyDoorState(door, rt)
                     refreshLiveDoorPrompt(doorId)
                 elseif door.locked and door.doorType ~= 'roller' and door.doorType ~= 'sliding' and IsDoorRegisteredWithSystem(rt.hash) then
-                    if DoorSystemGetDoorState(rt.hash) ~= 1 then
+                    local curSt = DoorSystemGetDoorState(rt.hash)
+                    if curSt ~= 4 and curSt ~= 1 then
                         applyDoorState(door, rt)
                     end
                 elseif door.forcedOpen and not door.locked and door.doorType ~= 'roller' and door.doorType ~= 'sliding' and IsDoorRegisteredWithSystem(rt.hash) then
@@ -488,6 +494,9 @@ RegisterNetEvent('gem_accesscontrol:doorFx', function(doorId, kind, coords)
         PlaySoundFromCoord(-1, 'Hit_Out', p.x, p.y, p.z, 'GTAO_FM_Events_Soundset', false, 18.0, false)
     elseif kind == 'lockpick' then
         PlaySoundFromCoord(-1, 'PIN_BUTTON', p.x, p.y, p.z, 'ATM_SOUNDS', false, 10.0, false)
+    elseif kind == 'card' then
+        PlaySoundFromCoord(-1, 'Keycard_Success', p.x, p.y, p.z, 'DLC_HEISTS_GENERAL_FRONTEND_SOUNDS', false, 12.0, false)
+        PlaySoundFromCoord(-1, 'PIN_BUTTON', p.x, p.y, p.z, 'ATM_SOUNDS', false, 8.0, false)
     elseif kind == 'lock' or kind == 'unlock' then
         PlaySoundFromCoord(-1, 'CLICK_BACK', p.x, p.y, p.z, 'WEB_NAVIGATION_SOUNDS_PHONE', false, 8.0, false)
     end
